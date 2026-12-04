@@ -6,10 +6,10 @@ import matplotlib.pyplot as plt
 from xgboost import plot_importance, plot_tree
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.model_selection import train_test_split, GridSearchCV
-from sklearn.model_selection import TimeSeriesSplit
+from sklearn.model_selection import train_test_split, GridSearchCV, TimeSeriesSplit
 
 import yfinance as yf
+from garch import garch_forecast
 
 # Time series decomposition
 from statsmodels.tsa.seasonal import seasonal_decompose
@@ -97,6 +97,13 @@ def relative_strength_idx(df, n=14):
 
 df['RSI'] = relative_strength_idx(df).fillna(0)
 
+rets = df.set_index('Date')['Close'].pct_change().dropna()
+train_end = df['Date'].iloc[int(len(df) * 0.6)]
+garch_vol = garch_forecast(rets, train_end=train_end)
+df['garch_vol'] = df['Date'].map(garch_vol)
+df['garch_vol_rel'] = df['garch_vol'] / df['garch_vol'].rolling(252).mean()
+
+
 fig = go.Figure(go.Scatter(x=df.Date, y=df.RSI, name='RSI'))
 
 df['Close'] = df['Close'].shift(-1)
@@ -135,7 +142,7 @@ train_df = train_df.drop(columns=drop_cols)
 test_df = test_df.drop(columns=drop_cols)
 valid_df = valid_df.drop(columns=drop_cols)
 
-features = ['RSI', 'dist_EMA_9', 'dist_SMA_5', 'dist_SMA_10', 'dist_SMA_15', 'dist_SMA_30']
+features = ['RSI', 'dist_EMA_9', 'dist_SMA_5', 'dist_SMA_10', 'dist_SMA_15', 'dist_SMA_30', 'garch_vol', 'garch_vol_rel']
 
 y_train = train_df['target']
 X_train = train_df[features]
